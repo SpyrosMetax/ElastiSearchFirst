@@ -1,16 +1,138 @@
 import os
 from elasticsearch import Elasticsearch
 import bibtexparser
+import os
 
 #Εδω μπορώ να αλλάξω το αρχείο από το οποίο παίρνουμε τις πληροφορίες απλά και ωραία
 BIB_FILE = "DIT-UoP publications.bib"
 
 INDEX_NAME = "pulp"
 
+
+################################# FUNCTIONS #######################
+
+### Parsing ###
+
+def parser(bib_file,new):
+
+    print(".")
+    with open(bib_file, encoding="utf-8") as file:
+        library = bibtexparser.load(file)
+
+
+    print("..")
+
+    mapping = {
+        "settings":{
+            "analysis": {
+                "analyzer": {
+                    "my_analyzer": {
+                        "type": "custom",
+                        "tokenizer": "standard",
+                        "filter": [
+                            "lowercase",
+                            "stop",
+                            "porter_stem"
+                        ]
+                    }
+                }
+            }
+        },
+        "mappings":{
+            "properties":{
+                "author":{
+                    "type": "text",
+                    "analyzer": "my_analyzer"#αποκλοίει stop words, case folding, stemming
+                },
+                "title":{
+                    "type": "text",
+                    "analyzer": "my_analyzer"
+                },
+                "booktitle":{
+                    "type": "text",
+                    "analyzer": "my_analyzer"
+                },
+                "journal":{
+                    "type": "text",
+                    "analyzer": "my_analyzer"
+                },
+                "year": {
+                    "type": "keyword"
+                },
+                "doi": {
+                    "type": "keyword"
+                },
+                "biburl": {
+                    "type": "keyword"
+                }
+            }
+        }
+    }
+
+
+    if new: 
+        print("deleting existing index")
+        if client.indices.exists(index=INDEX_NAME):
+            client.indices.delete(index=INDEX_NAME)
+    if not client.indices.exists(index=INDEX_NAME):
+        client.indices.create(index=INDEX_NAME,body=mapping)
+
+    print("Parsing ")
+    print("...")
+
+    if new:
+        start_id = 0
+    else: 
+        start_id = int(client.count(index=INDEX_NAME)["count"])
+
+
+    for index,entry in enumerate(library.entries,start=start_id):
+        document_data = {
+                    "author": entry.get("author",""),
+                    "title": entry.get("title",""),
+                    "booktitle": entry.get("booktitle",""),
+                    "journal": entry.get("journal",""),
+                    "year": entry.get("year",""),
+                    "doi": entry.get("doi",""),
+                    "biburl": entry.get("biburl","")
+        }
+
+        client.index(
+                    index=INDEX_NAME,
+                    id=str(index),
+                    document=document_data,
+        )
+
+    # printing the client info
+    print("Successful")
+
+
+### Deleting ###
+
+def delete(index_name): 
+    print(".")
+    if client.indices.exists(index=index_name):
+        print("..")
+        client.indices.delete(index=index_name)
+        print("Successful")
+    else :
+        print("..")
+        print("Index not Found")
+    
+
+
+
+#################### MAIN ##################
+
 # πληροφορίες σύνδεσης,
 #ΣΗΜΕΙΩΣΗ, το cert πρέπει να βρίσκεται στην ίδιο φάκελο με τον κώδικα αυτόν
 #Αλλιώς να βάλω μονοπάτι στο ca_certs = "/path_to/http_ca.crt"
-ELASTIC_PSW = input("Enter Elasticsearch password: ")
+
+if os.path.exists("http_ca.crt"):
+    ELASTIC_PSW = input("Enter Elasticsearch password: ")
+else:
+    print("Please, make sure the certificate \"http_ca.crt\" exists and is in:\n",os.getcwd())
+    exit()
 
 client = Elasticsearch(
     "https://localhost:9200",
@@ -19,90 +141,40 @@ client = Elasticsearch(
     request_timeout=60
 )
 
+while True:
+    print ("## MENU ##")
+    option = input("1. Exit\n2. Default parser\n3. Parse from custom file\n4. Delete Database\n") 
+    if option == "1":
+        break
 
+    elif option == "2":
+        parser(BIB_FILE,True)
 
-with open(BIB_FILE, encoding="utf-8") as file:
-    library = bibtexparser.load(file)
+    elif option == "3":
+        print("Make Sure file is in directory:\n",os.getcwd())
+        file_name = input("file name: ")
+        if os.path.exists(file_name):
+            question = "null"
 
-print(".")
+            ### Asking if we want to delete previous data
+            while True:
+                question = input("Wanna delete previous data? (yes/no)\n")
+                question = question.casefold()
+                if question == "yes" or question == "no" or question == "y" or question == "n":
+                    break
+                else:
+                    print("Please type yes, no, y or n")
 
-#print(df)
+            ### Checking file exists
+            if question == "yes" or question =="y":
+                print("Deleting previous...")
+                parser(file_name,True)
+            else :
+                parser(file_name,False)
+        else:
+            print("File not found.")
 
-#Αν στην elastic το έχουμε γεμίσει, τότε το διαγράφουμε για να φτιάξουμε καινούριο 
-if client.indices.exists(index=INDEX_NAME):
-    print("deleting existing index")
-    client.indices.delete(index=INDEX_NAME)
+    elif option == "4":
+        delete(INDEX_NAME)
 
-print("..")
-
-mapping = {
-    "settings":{
-        "analysis": {
-            "analyzer": {
-                "my_analyzer": {
-                    "type": "custom",
-                    "tokenizer": "standard",
-                    "filter": [
-                        "lowercase",
-                        "stop",
-                        "porter_stem"
-                    ]
-                }
-            }
-        }
-    },
-    "mappings":{
-        "properties":{
-            "author":{
-                "type": "text",
-                "analyzer": "my_analyzer"#αποκλοίει stop words, case folding, stemming
-            },
-            "title":{
-                "type": "text",
-                "analyzer": "my_analyzer"
-            },
-            "booktitle":{
-                "type": "text",
-                "analyzer": "my_analyzer"
-            },
-            "journal":{
-                "type": "text",
-                "analyzer": "my_analyzer"
-            },
-            "year": {
-                "type": "keyword"
-            },
-            "doi": {
-                "type": "keyword"
-            },
-            "biburl": {
-                "type": "keyword"
-            }
-        }
-    }
-}
-
-client.indices.create(index=INDEX_NAME,body=mapping)
-
-print("Parsing ")
-print("...")
-
-for index,entry in enumerate(library.entries):
-    document_data = {
-                "author": entry.get("author",""),
-                "title": entry.get("title",""),
-                "booktitle": entry.get("booktitle",""),
-                "journal": entry.get("journal",""),
-                "year": entry.get("year",""),
-                "doi": entry.get("doi",""),
-                "biburl": entry.get("biburl","")
-    }
-
-    client.index(
-                index=INDEX_NAME,
-                id=str(index),
-                document=document_data,
-    )
-
-# printing the client info
-print("Successful")
+    
