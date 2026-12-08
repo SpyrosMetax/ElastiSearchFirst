@@ -80,13 +80,8 @@ def parser(bib_file,new):
     print("Parsing ")
     print("...")
 
-    if new:
-        start_id = 0
-    else: 
-        start_id = int(client.count(index=INDEX_NAME)["count"])
 
-
-    for index,entry in enumerate(library.entries,start=start_id):
+    for entry in library.entries:
         document_data = {
                     "author": entry.get("author",""),
                     "title": entry.get("title",""),
@@ -97,9 +92,14 @@ def parser(bib_file,new):
                     "biburl": entry.get("biburl","")
         }
 
+        docid = document_data["doi"]
+
+        if not docid:
+            docid = entry.get("ID","")
+
         client.index(
                     index=INDEX_NAME,
-                    id=str(index),
+                    id=docid,
                     document=document_data,
         )
 
@@ -109,7 +109,20 @@ def parser(bib_file,new):
 
 ### Deleting ###
 
-def delete(index_name): 
+def delete_entry(what,query):
+    print(".")
+    deleted = client.delete_by_query(
+        index = INDEX_NAME,
+        query={
+            "match": {
+                what: query
+            }
+        }
+    )
+    print("Deleted: ",deleted["deleted"])
+
+
+def deleteAll(index_name): 
     print(".")
     if client.indices.exists(index=index_name):
         print("..")
@@ -118,6 +131,7 @@ def delete(index_name):
     else :
         print("..")
         print("Index not Found")
+
     
 
 
@@ -143,7 +157,7 @@ client = Elasticsearch(
 
 while True:
     print ("## MENU ##")
-    option = input("1. Exit\n2. Default parser\n3. Parse from custom file\n4. Delete Database\n") 
+    option = input("1. Exit\n2. Default parser\n3. Parse from custom file\n4. Delete entry\n5. Delete Database\n") 
     if option == "1":
         break
 
@@ -175,6 +189,45 @@ while True:
             print("File not found.")
 
     elif option == "4":
-        delete(INDEX_NAME)
+        print("\n\nPlease choose:\nDelete via:")
+        delete_option = "0"
+        while True:
+            delete_option = input("1. title\n2. Booktitle\n3. Journal\n4. year\n5. doi\n6. biburl\n")
+            if delete_option == "1" or delete_option == "2" or delete_option =="3" or delete_option == "4" or delete_option == "5" or delete_option == "6":
+                break
+            print("please enter a valid option 1-6")
+        correct = "no"
+        while True:
+            query = input("enter query:\n")
+            print("your query is: \n",query)
+            correct = input ("corect?(yes/no)\n")
+            correct = correct.casefold()
+            if correct == "yes" or correct == "y":
+                break
+
+
+        if delete_option == "1":
+            delete_entry("title",query)
+        elif delete_option == "2":
+            delete_entry("booktitle",query)
+        elif delete_option == "3":
+            delete_entry("journal",query)
+        elif delete_option == "4":
+            delete_entry("year",query)
+        elif delete_option == "5":
+            delete_entry("doi",query)
+        elif delete_option == "6":
+            delete_entry("biburl",query)
+        else :
+            print("something went wrong")
+            break
+
+    elif option == "5":
+        sure = input("Are you sure?(yes/no)\n")
+        sure = sure.casefold()
+        if sure == "yes" or sure =="y":
+            deleteAll(INDEX_NAME)
+        else : 
+            print("Doing nothing!")
 
     
