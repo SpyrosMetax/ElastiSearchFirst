@@ -134,15 +134,15 @@ def deleteAll(index_name):
 
 ### Searching ###
 
-def search (conditions):
-    print(".")
+def search (conditions,size):
     results = client.search(
         index=INDEX_NAME,
-            query={
-                "bool": {
-                    "must":conditions
-                }
+        query={
+            "bool": {
+                "must":conditions
             }
+        },
+        size=size
     )
     return results
 
@@ -170,13 +170,14 @@ client = Elasticsearch(
 while True:
     print ("## MENU ##")
     option = input("1. Exit\n2. Default parser\n3. Parse from custom file\n4. Delete entry\n5. Delete Database\n6. Search Database\n")
-    if option == "1":
+    option = option.casefold()
+    if option == "1" or option == "exit":
         break
 
-    elif option == "2":
+    elif option == "2" or option == "default":
         parser(BIB_FILE,True)
 
-    elif option == "3":
+    elif option == "3" or option == "custom":
         print("Make Sure file is in directory:\n",os.getcwd())
         file_name = input("file name: ")
         if os.path.exists(file_name):
@@ -200,41 +201,46 @@ while True:
         else:
             print("File not found.")
 
-    elif option == "4":
+    elif option == "4" or option == "delete":
         print("\n\nPlease choose:\nDelete via:")
         delete_option = "0"
         while True:
-            delete_option = input("1. title\n2. Booktitle\n3. Journal\n4. year\n5. doi\n6. biburl\n")
-            if delete_option == "1" or delete_option == "2" or delete_option =="3" or delete_option == "4" or delete_option == "5" or delete_option == "6":
+            delete_option = input("1. author\n2. title\n3. Booktitle\n4. Journal\n5. year\n6. doi\n7. biburl\n8. Cancel\n")
+            if delete_option == "1" or delete_option == "2" or delete_option =="3" or delete_option == "4" or delete_option == "5" or delete_option == "6" or delete_option == "7" or delete_option == "8":
                 break
-            print("please enter a valid option 1-6")
+            print("please enter a valid option 1-8")
         correct = "no"
-        while True:
-            query = input("enter query:\n")
-            print("your query is: \n",query)
-            correct = input ("corect?(yes/no)\n")
-            correct = correct.casefold()
-            if correct == "yes" or correct == "y":
-                break
+        if delete_option != "8":
+            while True:
+                query = input("enter query:\n")
+                print("your query is: \n",query)
+                correct = input ("corect?(yes/no)\n")
+                correct = correct.casefold()
+                if correct == "yes" or correct == "y":
+                    break
 
 
         if delete_option == "1":
-            delete_entry("title",query)
+            delete_entry("author",query)
         elif delete_option == "2":
-            delete_entry("booktitle",query)
+            delete_option("title",query)
         elif delete_option == "3":
-            delete_entry("journal",query)
+            delete_entry("booktitle",query)
         elif delete_option == "4":
-            delete_entry("year",query)
+            delete_entry("journal",query)
         elif delete_option == "5":
-            delete_entry("doi",query)
+            delete_entry("year",query)
         elif delete_option == "6":
+            delete_entry("doi",query)
+        elif delete_option == "7":
             delete_entry("biburl",query)
+        elif delete_option == "8":
+            print("Okay not deleting anything!")
         else :
             print("something went wrong")
             break
 
-    elif option == "5":
+    elif option == "5" or option == "delete database":
         sure = input("Are you sure?(yes/no)\n")
         sure = sure.casefold()
         if sure == "yes" or sure =="y":
@@ -242,11 +248,12 @@ while True:
         else : 
             print("Doing nothing!")
 
-    elif option == "6":
+    elif option == "6" or option == "search":
 
         ## αρχικοποιήσεις 
         canceled = False
         conditions = []
+        printing_list = set()
         ## To set δεν κρατάει διπλά, όμως είναι σε τυχαία σειρά
         
 
@@ -255,52 +262,65 @@ while True:
         
         while True:
             fields_to_Search = set()
-            search_field = input("1. Title\n2. Booktitle\n3. Journal\n4. year\n5. doi\n6. biburl\n7. Cancel\n")
-            if search_field == "1":
+            search_field = input("1. Author\n2. Title\n3. Booktitle\n4. Journal\n5. year\n6. doi\n7. biburl\n8. Cancel\n")
+            search_field = search_field.casefold()
+            if search_field == "1" or search_field == "author":
+                fields_to_Search.add("author")
+            elif search_field == "2" or search_field == "title":
                 fields_to_Search.add("title")
-            elif search_field == "2":
+            elif search_field == "3" or search_field == "booktitle":
                 fields_to_Search.add("booktitle")
-            elif search_field == "3":
+            elif search_field == "4" or search_field == "journal":
                 fields_to_Search.add("journal")
-            elif search_field == "4":
+            elif search_field == "5" or search_field == "year":
                 fields_to_Search.add("year")
-            elif search_field == "5":
+            elif search_field == "6" or search_field == "doi":
                 fields_to_Search.add("doi")
-            elif search_field == "6":
+            elif search_field == "7" or search_field == "biburl":
                 fields_to_Search.add("biburl")
-            elif search_field == "7":
+            elif search_field == "8" or search_field == "cancel" or search_field == "exit":
                 canceled = True
                 break
             else :
                 print("Please give a correct option")
         
             
-            if search_field == "1" or search_field == "2" or search_field == "3":
+            if search_field == "1" or search_field == "author" or search_field == "2" or search_field == "title" or search_field == "3" or search_field == "booktitle" or search_field == "4" or search_field == "journal":
                 while True:
                     print("Now you can pick another if you want: ")
-                    search_field_exact = input("1. Title\n2. Booktitle\n3. Journal\n4. Done\n")
-                    if search_field_exact == "4":
+                    search_field_exact = input("1. Author\n2. Title\n3. Booktitle\n4. Journal\n5. Done 6. Cancel\n")
+                    search_field_exact = search_field_exact.casefold()
+                    if search_field_exact == "5" or search_field_exact == "done":
                         break
-                    if search_field_exact == "1":
+                    if search_field_exact == "1" or search_field_exact == "author":
+                        fields_to_Search.add("author")
+                    elif search_field_exact =="2" or search_field_exact == "title":
                         fields_to_Search.add("title")
-                    elif search_field_exact == "2":
+                    elif search_field_exact == "3" or search_field_exact == "booktitle":
                         fields_to_Search.add("booktitle")
-                    elif search_field_exact == "3":
+                    elif search_field_exact == "4" or search_field_exact == "journal":
                         fields_to_Search.add("journal")
+                    elif search_field_exact == "6" or search_field_exact == "cancel":
+                        canceled = True
+                        break
                     else:
                         print("give a valid option")
-
+                if canceled == True:
+                    break
                 ## Now we have a set of the fields the user wants to search, so we continue and
                 ## ask question about how to search.
                 
                 ## of course we turn it into a list first, elastic wants list, set was only to remove duplicates and better memory alocation
                 list_fields_to_Search = list(fields_to_Search)
+                printing_list.update(fields_to_Search)
+
 
                 ## option for search type
                 while True:
                     print("Search type: ")
                     search_type = input("1. Vector space\n2. Boolean\n3. Exact Phrase\n")
-                    if search_type == "1" or search_type == "2" or search_type == "3":
+                    search_type = search_type.casefold()
+                    if search_type == "1" or search_type == "2" or search_type == "3" or search_type == "vector space" or search_type == "boolean" or search_type == "phrase" or search_type == "exact phrase":
                         break
                     else:
                         print("give a valid option")
@@ -308,7 +328,7 @@ while True:
                 ## starting radio options for search type
                 ## for every option we append into a list, named conditions. 
                 ## using a function we can then combine all the conditions.
-                if search_type == "1":
+                if search_type == "1" or search_type == "vector space":
                     query = input("Enter query\n")
                     conditions.append({"multi_match":{
                                         "query":query,
@@ -316,7 +336,7 @@ while True:
                                         }
                                     })
 
-                elif search_type == "2":
+                elif search_type == "2" or search_type == "boolean":
                     first_query = input("Enter first query:\n")
                     while True:
                         operator = input("1. AND\n2. OR\n3. NOT\n")
@@ -352,7 +372,7 @@ while True:
                             }
                         }
                         )
-                elif search_type == "3":
+                elif search_type == "3" or search_type == "phrase" or search_type == "exact phrase":
                     query = input("Enter query (exact match)")
                     conditions.append({
                         "multi_match":{
@@ -361,7 +381,10 @@ while True:
                                 "type":"phrase"
                             }
                         })
-            elif search_field == "4":
+            elif search_field == "5" or search_field == "year":
+
+                printing_list.add("year")
+
                 while True:
                     operator = input("1. Before\n2. Exact\n3. After\n(Year selection will be prompted after selection is made)\n")
                     if operator == "1" or operator == "2" or operator == "3":
@@ -393,7 +416,8 @@ while True:
                             }
                         }
                     })
-            elif search_field == "5":
+            elif search_field == "6" or search_field == "doi":
+                printing_list.add("doi")
                 print("CAUTION: The id must be an exact match")
                 query = input("Provide the id:\n")
                 conditions.append({
@@ -401,7 +425,8 @@ while True:
                         "doi":query
                     }
                 })
-            elif search_field == "6":
+            elif search_field == "7" or search_field == "biburl":
+                printing_list.add("biburl")
                 query = input("Enter bibURL verbatim")
                 conditions.append({
                     "term":{
@@ -422,4 +447,37 @@ while True:
                 print("no an acceptable answer, if you don't want to continue now you can just press 7")
 
         if not canceled:
-            search_result = search(conditions)
+            search_result = search(conditions,10)
+            print("got %d Hits:" %search_result['hits']['total']['value'])
+            if search_result['hits']['total']['value'] != 0:
+                print("How many to show?")
+                while True:
+                    try:
+                        number = int(input("please enter a valid number from 1-%d:\n"%search_result['hits']['total']['value']))
+                        if number > 0 and number <= search_result['hits']['total']['value']:
+                            break
+                    except ValueError:
+                        print("Please, only numbers!")
+
+                search_result = search(conditions,number)
+                i = 1
+                for hit in search_result['hits']['hits']:
+                    print("#" + str(i) + ".  Score: %f\n"%hit["_score"])
+                    for field in printing_list:
+                        print("%s: \n%s\n"%(field,hit["_source"].get(field,"This publications does not have it!")))
+                    i += 1
+
+            elif search_result['hits']['total']['value'] == 0:
+                print("Sorry no results")
+            else:
+                print("Sorry, something went wrong")
+                break
+
+    elif option == "cls" or option == "clear":
+        if os.name == "nt":
+            os.system("cls")
+        else:
+            os.system("clear")
+
+    else :
+        print("Please choose one of the following: ")
