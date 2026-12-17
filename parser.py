@@ -134,12 +134,12 @@ def deleteAll(index_name):
 
 ### Searching ###
 
-def search (conditions,size):
+def search (conditions,size,connector):
     results = client.search(
         index=INDEX_NAME,
         query={
             "bool": {
-                "must":conditions
+                connector:conditions
             }
         },
         size=size
@@ -254,14 +254,19 @@ while True:
         canceled = False
         conditions = []
         printing_list = set()
+        first = True
+        current_query = ""
+        i = 0
+        connector = "must"
         ## To set δεν κρατάει διπλά, όμως είναι σε τυχαία σειρά
         
 
         
         print("What to search? (one at a time)")
-        
         while True:
             fields_to_Search = set()
+            
+
             search_field = input("1. Author\n2. Title\n3. Booktitle\n4. Journal\n5. year\n6. doi\n7. biburl\n8. Cancel\n")
             search_field = search_field.casefold()
             if search_field == "1" or search_field == "author":
@@ -286,27 +291,7 @@ while True:
         
             
             if search_field == "1" or search_field == "author" or search_field == "2" or search_field == "title" or search_field == "3" or search_field == "booktitle" or search_field == "4" or search_field == "journal":
-                while True:
-                    print("Now you can pick another if you want: ")
-                    search_field_exact = input("1. Author\n2. Title\n3. Booktitle\n4. Journal\n5. Done 6. Cancel\n")
-                    search_field_exact = search_field_exact.casefold()
-                    if search_field_exact == "5" or search_field_exact == "done":
-                        break
-                    if search_field_exact == "1" or search_field_exact == "author":
-                        fields_to_Search.add("author")
-                    elif search_field_exact =="2" or search_field_exact == "title":
-                        fields_to_Search.add("title")
-                    elif search_field_exact == "3" or search_field_exact == "booktitle":
-                        fields_to_Search.add("booktitle")
-                    elif search_field_exact == "4" or search_field_exact == "journal":
-                        fields_to_Search.add("journal")
-                    elif search_field_exact == "6" or search_field_exact == "cancel":
-                        canceled = True
-                        break
-                    else:
-                        print("give a valid option")
-                if canceled == True:
-                    break
+                
                 ## Now we have a set of the fields the user wants to search, so we continue and
                 ## ask question about how to search.
                 
@@ -330,6 +315,7 @@ while True:
                 ## using a function we can then combine all the conditions.
                 if search_type == "1" or search_type == "vector space":
                     query = input("Enter query\n")
+                    current_query += " " + query
                     conditions.append({"multi_match":{
                                         "query":query,
                                         "fields":list_fields_to_Search
@@ -340,7 +326,8 @@ while True:
                     first_query = input("Enter first query:\n")
                     while True:
                         operator = input("1. AND\n2. OR\n3. NOT\n")
-                        if operator == "1" or operator == "2" or operator == "3":
+                        operator = operator.casefold()
+                        if operator == "1" or operator == "and" or operator == "2" or operator == "or" or operator == "3" or operator == "not":
                             break
                     second_query = input("Enter second query:\n")
                     first_vector = {"multi_match":{
@@ -353,19 +340,22 @@ while True:
                                         "fields":list_fields_to_Search
                                         }
                                     }
-                    if operator == "1":
+                    if operator == "1" or operator == "and":
+                        current_query += " (" + first_query + " AND " + second_query + ")"
                         conditions.append({"bool": {
                                 "must": [first_vector,second_vector]
                             }
                         }
                         )
-                    elif operator == "2":
+                    elif operator == "2" or operator == "or":
+                        current_query += " (" + first_query + " OR " + second_query + ")"
                         conditions.append({"bool": {
                                 "should": [first_vector,second_vector]
                             }
                         }
                         )
-                    elif operator == "3":
+                    elif operator == "3" or operator == "not":
+                        current_query += " (" + first_query + " NOT " + second_query + ")"
                         conditions.append({"bool": {
                                 "must": [first_vector],
                                 "must_not": [second_vector]
@@ -373,7 +363,8 @@ while True:
                         }
                         )
                 elif search_type == "3" or search_type == "phrase" or search_type == "exact phrase":
-                    query = input("Enter query (exact match)")
+                    query = input("Enter query (exact match)\n")
+                    current_query += " \""+query+"\""
                     conditions.append({
                         "multi_match":{
                                 "query":query,
@@ -387,20 +378,23 @@ while True:
 
                 while True:
                     operator = input("1. Before\n2. Exact\n3. After\n(Year selection will be prompted after selection is made)\n")
-                    if operator == "1" or operator == "2" or operator == "3":
+                    operator = operator.casefold()
+                    if operator == "1" or operator == "before" or operator == "2" or operator == "exact" or operator == "3" or operator == "after":
                         break
                 while True:
                     year = input("Year: ")
                     if year.isdigit() and len(year) == 4:
                         break
                     print ("Please provide a valid year")
-                if operator == "2":
+                if operator == "2" or operator == "exact":
+                    current_query += " exactly at " + year
                     conditions.append({
                         "term":{
                             "year": year
                         }
                     })
-                elif operator == "1":
+                elif operator == "1" or operator == "before":
+                    current_query += " before "+year
                     conditions.append({
                         "range":{
                             "year":{
@@ -408,7 +402,8 @@ while True:
                             }
                         }
                     })
-                elif operator == "3":
+                elif operator == "3" or operator == "after":
+                    current_query += " after "+year
                     conditions.append({
                         "range":{
                             "year":{
@@ -420,6 +415,7 @@ while True:
                 printing_list.add("doi")
                 print("CAUTION: The id must be an exact match")
                 query = input("Provide the id:\n")
+                current_query += " doi = \""+query +"\""
                 conditions.append({
                     "term":{
                         "doi":query
@@ -427,39 +423,55 @@ while True:
                 })
             elif search_field == "7" or search_field == "biburl":
                 printing_list.add("biburl")
-                query = input("Enter bibURL verbatim")
+                query = input("Enter bibURL verbatim:\n")
+                current_query += " bibURL = \""+query +"\""
                 conditions.append({
                     "term":{
                         "biburl":query
                     }
                 })
 
-
-            stopping = input("Want to search another? (y/n)")
+            i += 1
+            print("Current query is: ",current_query)
+            stopping = input("Want to search another field? (y/n)")
             stopping = stopping.casefold()
             if stopping == "yes" or stopping == "y":
-                print("Here we go again:\n")
+                print("How to connect different field searches? ")
+                if first == True:
+                    while True:
+                        operator = input("1. AND\n2. OR\n3. NOT\n")
+                        operator = operator.casefold()
+                        if operator == "1" or operator == "and" or operator == "2" or operator == "or" or operator == "3" or operator == "not":
+                            break
+                    if operator == "1" or operator == "and":
+                        current_query_connect = " AND "
+                        connector = "must"
+                    elif operator == "2" or operator == "or":
+                        current_query_connect = " OR "
+                        connector = "should"
+                first = False
+                current_query += current_query_connect
                 continue
             elif stopping == "no" or stopping == "n":
-                print("Boring, you could ask so many varieties...")
+                print("\n")
                 break
             else:
                 print("no an acceptable answer, if you don't want to continue now you can just press 7")
 
         if not canceled:
-            search_result = search(conditions,10)
+            search_result = search(conditions,10,connector)
             print("got %d Hits:" %search_result['hits']['total']['value'])
             if search_result['hits']['total']['value'] != 0:
                 print("How many to show?")
                 while True:
                     try:
-                        number = int(input("please enter a valid number from 1-%d:\n"%search_result['hits']['total']['value']))
+                        number = int(input("please enter a valid number from 1-%d\n:\n"%search_result['hits']['total']['value']))
                         if number > 0 and number <= search_result['hits']['total']['value']:
                             break
                     except ValueError:
                         print("Please, only numbers!")
 
-                search_result = search(conditions,number)
+                search_result = search(conditions,number,connector)
                 i = 1
                 for hit in search_result['hits']['hits']:
                     print("#" + str(i) + ".  Score: %f\n"%hit["_score"])
@@ -467,11 +479,36 @@ while True:
                         print("%s: \n%s\n"%(field,hit["_source"].get(field,"This publications does not have it!")))
                     i += 1
 
+                while True:
+                    operator = input("Want to show info for a specific publication? (y/n)")
+                    operator = operator.casefold()
+                    if operator == "yes" or operator == "y" or operator == "no" or operator == "n":
+                        break
+                if operator == "yes" or operator == "y":
+                    print("Which one?")
+                    while True:
+                        try:
+                            number = int(input("please enter a valid number from 1-%d\n:\n"%search_result['hits']['total']['value']))
+                            if number > 0 and number <= search_result['hits']['total']['value']:
+                                break
+                        except ValueError:
+                            print("Please, only numbers!")
+
+                    printing_list_all = ["author","title","booktitle","journal","year","doi","biburl"]
+                    i = 1
+                    for hit in search_result['hits']['hits']:
+                        if i == number:
+                            for field in printing_list_all:
+                                print("%s: \n%s\n"%(field,hit["_source"].get(field,"This publications does not have it!")))
+                        i += 1
+
             elif search_result['hits']['total']['value'] == 0:
                 print("Sorry no results")
             else:
                 print("Sorry, something went wrong")
                 break
+
+
 
     elif option == "cls" or option == "clear":
         if os.name == "nt":
